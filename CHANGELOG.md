@@ -24,7 +24,10 @@ Anything marked with [**BC**] is known to affect backward compatibility with pre
   notice delivery. Entries may also override the digest/single mode per option
   (`{"transports": [...], "digest": "never"|"only"}`), hiding the digest toggle
   in the API and forcing the configured mode on save. Invalid configurations
-  are logged and ignored (fail open).
+  are logged and ignored (fail open). Transports currently disabled by their
+  system preferences (SuomiFiMessaging, TalkingTechItivaPhoneNotification for
+  itiva/phone, SMSSendDriver) are shown grayed out on the configuration page
+  and their saved allow-list entries are preserved on save.
 - Per-transport digest information. The `messaging_preferences` responses now
   include a `transport_digests` object marking each exposed transport type as
   `only` (notices via this transport are always digests, e.g. HOLDDGST),

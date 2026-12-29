@@ -79,14 +79,17 @@
                     <td>
                         [% IF row.transports.size %]
                             [% FOR transport IN row.transports %]
-                                <label>
+                                <label[% IF transport.disabled %] style="color:#999"[% END %]>
                                     <input type="checkbox"
                                            name="exposed_[% row.param_key %]"
                                            value="[% transport.type | html %]"
-                                           [% 'checked="checked"' IF transport.checked %] />
+                                           [% 'checked="checked"' IF transport.checked %]
+                                           [% 'disabled="disabled"' IF transport.disabled %] />
                                     [% transport.type | html %]
                                 </label>
-                                [% IF transport.digest && transport.digest != 'single only' %]
+                                [% IF transport.disabled_reason %]
+                                    <span style="color:#999">([% transport.disabled_reason | html %])</span>
+                                [% ELSIF transport.digest && transport.digest != 'single only' %]
                                     <span style="color:#666">([% transport.digest | html %])</span>
                                 [% END %]
                                 <br/>
@@ -115,12 +118,13 @@
     <h2>Notes</h2>
     <ul>
         <li>
-            System preferences still apply on top of these rules:
-            SuomiFiMessaging and TalkingTechItivaPhoneNotification hide the
-            <code>suomifi</code> and <code>itiva</code> transports,
-            SMSSendDriver hides <code>sms</code>, and
-            TalkingTechItivaPhoneNotification hides <code>phone</code> in the
-            API output.
+            Transports currently hidden by system preferences are shown
+            grayed out and cannot be toggled here: SuomiFiMessaging gates
+            <code>suomifi</code>, TalkingTechItivaPhoneNotification gates
+            <code>itiva</code> and <code>phone</code>, and SMSSendDriver
+            gates <code>sms</code>. Entries already in a saved allow-list for
+            a grayed-out transport are preserved on save and become editable
+            again when the preference is re-enabled.
         </li>
         <li>
             Hiding a digest mode (Single messages only / Digests only) also

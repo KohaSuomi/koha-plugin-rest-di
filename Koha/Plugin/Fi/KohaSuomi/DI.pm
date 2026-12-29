@@ -125,9 +125,13 @@ sub _config_from_form {
 
         my %entry;
         if ( $mode eq 'selected' ) {
-            my @types = grep { !ref $_ && defined $_ && length $_ }
+            my %types = map { $_ => 1 }
+                        grep { !ref $_ && defined $_ && length $_ }
                         $cgi->param( "exposed_$key" );
-            $entry{transports} = [ sort @types ];
+            # Re-add transports that were grayed out (syspref-hidden or without
+            # a database row) and thus not submitted by the form
+            $types{$_} = 1 for @{ $row->{'preserved'} || [] };
+            $entry{transports} = [ sort keys %types ];
         }
         elsif ( $mode eq 'none' ) {
             $entry{transports} = [];
@@ -151,6 +155,20 @@ sub _param_key {
     my $key = $name;
     $key =~ s/[^A-Za-z0-9_]/_/g;
     return $key;
+}
+
+# Mirrors the system preference gates the API applies at request time:
+# get_options() hides suomifi/itiva rows, TO_JSON() hides sms/phone.
+# Used by the configuration form to gray out transports that cannot reach the
+# discovery interface while these preferences are off.
+sub _syspref_visible {
+    my ($mtt) = @_;
+
+    return 0 if $mtt eq 'suomifi' && ! C4::Context->preference('SuomiFiMessaging');
+    return 0 if $mtt eq 'itiva'   && ! C4::Context->preference('TalkingTechItivaPhoneNotification');
+    return 0 if $mtt eq 'sms'     && ! C4::Context->preference('SMSSendDriver');
+    return 0 if $mtt eq 'phone'   && ! C4::Context->preference('TalkingTechItivaPhoneNotification');
+    return 1;
 }
 
 # Rows for the configuration form: one per messaging option (plus a * default
@@ -183,15 +201,40 @@ sub _exposure_rows {
         }
 
         my @transports;
+        my @preserved;
+        my %shown;
         for my $type ( @{$types} ) {
+            my $mtt     = $type->{message_transport_type};
+            my $visible = _syspref_visible($mtt);
+            my $checked = $mode eq 'default' ? 1 : ( $allowed->{$mtt} ? 1 : 0 );
             push @transports, {
-                type   => $type->{message_transport_type},
-                digest => $type->{digest},
-                checked => $mode eq 'default'
-                        ? 1
-                        : ( $allowed->{ $type->{message_transport_type} } ? 1 : 0 ),
+                type            => $mtt,
+                digest          => $type->{digest},
+                checked         => $checked,
+                disabled        => $visible ? 0 : 1,
+                disabled_reason => $visible ? '' : 'hidden by system preference',
             };
-            $all_db_types{ $type->{message_transport_type} } = 1;
+            # Keep allow-listed transports hidden by sysprefs on save, so
+            # they return automatically when the preference is re-enabled.
+            push @preserved, $mtt if !$visible && $checked && $mode ne 'default';
+            $shown{$mtt} = 1;
+            $all_db_types{$mtt} = 1;
+        }
+
+        # Types in the stored allow-list with no message_transports row for
+        # this option: rendered read-only so saving does not silently drop them.
+        if ( defined $allowed && !$not_in_database ) {
+            for my $mtt ( sort keys %{$allowed} ) {
+                next if $shown{$mtt};
+                push @transports, {
+                    type            => $mtt,
+                    digest          => '',
+                    checked         => 1,
+                    disabled        => 1,
+                    disabled_reason => 'not configured in the database',
+                };
+                push @preserved, $mtt;
+            }
         }
 
         return {
@@ -202,6 +245,7 @@ sub _exposure_rows {
             digest               => ( defined $entry && defined $entry->{digest} )
                                   ? $entry->{digest} : '',
             not_in_database      => $not_in_database,
+            preserved            => \@preserved,
             transports           => \@transports,
         };
     };
