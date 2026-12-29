@@ -170,8 +170,15 @@ sub TO_JSON {
 
     my $preferences = {};
     my $options = $self->get_options;
+
+    # Fully hidden options (empty transport allow-list) have no entry in
+    # $options; stored preferences for them must not appear in the response,
+    # or clients echo them back on save and fail validation.
+    my %option_names = map { $_->{message_name} => 1 } @{$options};
+
     foreach my $preference ($self->as_list) {
         next if $self->_message_disabled($preference->message_name);
+        next unless $option_names{ $preference->message_name };
         $preferences->{$preference->message_name} = $preference->TO_JSON({
             options => $options
         });

@@ -142,6 +142,21 @@ sub digest_override {
     return $entry->{digest};
 }
 
+=item C<option_disabled($message_name)>
+
+Returns true when the message name is explicitly configured with an empty
+transport list, i.e. the option is fully hidden from this API.
+
+=cut
+
+sub option_disabled {
+    my ($class, $message_name) = @_;
+
+    my $entry = $class->_entry($message_name);
+    return 0 unless defined $entry;
+    return defined $entry->{transports} && !@{ $entry->{transports} } ? 1 : 0;
+}
+
 =item C<filter($message_name, @transport_types)>
 
 Returns the subset of the given transport types that is exposed for the

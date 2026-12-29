@@ -230,6 +230,8 @@ sub TO_JSON {
             }
         }
     }
+    # Option fully hidden from get_options: nothing to report as configurable
+    $pref = {} unless $pref;
 
     foreach my $conf (keys %$pref) {
         if ($conf =~ /^transport_/) {
@@ -345,6 +347,17 @@ sub validate {
         Koha::Plugin::Fi::KohaSuomi::DI::Koha::Exceptions::BadParameter->throw(
             error => 'Message attribute with id '.$self->message_attribute_id
             .' not found',
+            parameter => 'message_attribute_id'
+        );
+    }
+    # Fully hidden option (empty transport allow-list): report the real reason
+    # instead of the digest-availability check below, which no exposed
+    # transport can ever pass.
+    if (Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure->option_disabled(
+            $attr->message_name)) {
+        Koha::Plugin::Fi::KohaSuomi::DI::Koha::Exceptions::BadParameter->throw(
+            error => 'Messaging option '.$attr->message_name
+            .' is not available.',
             parameter => 'message_attribute_id'
         );
     }

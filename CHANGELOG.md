@@ -37,6 +37,15 @@ Anything marked with [**BC**] is known to affect backward compatibility with pre
 - The `transport_types` response schema now also documents the `itiva` and
   `suomifi` transport types (they were previously returned but undeclared).
 
+### Fixed
+
+- Fully hiding an option (empty transport allow-list) previously left its
+  stored preferences rendering in `messaging_preferences` responses without
+  transport types, and saving such preferences failed with a misleading
+  "No digest not available" error. Fully hidden options are now omitted from
+  responses entirely, and any attempt to modify them reports
+  "Messaging option X is not available."
+
 ## [24.11.01] - 2025-05-08
 
 ### Added
