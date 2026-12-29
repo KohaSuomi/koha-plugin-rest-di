@@ -24,6 +24,7 @@ use C4::Context;
 
 use Koha::Database;
 use Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Attributes;
+use Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure;
 use Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Preference;
 use Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Transports;
 
@@ -87,17 +88,47 @@ sub get_options {
 
     my $choices;
     while (my $transport = $transports->next) {
-        # KD-3952 Quick fix until we get the letter template checking in place, for now just follow suomifi system preference
-        next if $transport->get_column('message_transport_type') eq 'suomifi' && ! C4::Context->preference('SuomiFiMessaging');
-        next if $transport->get_column('message_transport_type') eq 'itiva' && ! C4::Context->preference('TalkingTechItivaPhoneNotification');
+        my $mtt  = $transport->get_column('message_transport_type');
         my $name = $transport->get_column('message_name');
+
+        # KD-3952 Quick fix until we get the letter template checking in place, for now just follow suomifi system preference
+        next if $mtt eq 'suomifi' && ! C4::Context->preference('SuomiFiMessaging');
+        next if $mtt eq 'itiva' && ! C4::Context->preference('TalkingTechItivaPhoneNotification');
+
+        # Plugin-level exposure rules (messaging_transport_exposure configuration)
+        next unless Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure->allowed($name, $mtt);
+
+        # Digest override: 'never' hides the digest mode (drop is_digest=1 rows),
+        # 'only' hides the single mode (drop is_digest=0 rows)
+        my $digest_override = Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure->digest_override($name);
+        next if defined $digest_override
+            && ($digest_override eq 'only' ? !$transport->is_digest : $transport->is_digest);
+
         next if $self->_message_disabled($name);
         $choices->{$name}->{'message_attribute_id'} = $transport->message_attribute_id;
         $choices->{$name}->{'message_name'}         = $name;
         $choices->{$name}->{'takes_days'}           = $transport->get_column('takes_days');
         $choices->{$name}->{'has_digest'}           ||= 1 if $transport->is_digest;
         $choices->{$name}->{'has_digest_off'}       ||= 1 if !$transport->is_digest;
-        $choices->{$name}->{'transport_'.$transport->get_column('message_transport_type')} = ' ';
+        $choices->{$name}->{'digest_override'}        = $digest_override if defined $digest_override;
+        # Track per-transport digest availability: bit 1 = has digest rows,
+        # bit 2 = has non-digest rows
+        $choices->{$name}->{'digest_bits'}{$mtt} += $transport->is_digest ? 1 : 2;
+        $choices->{$name}->{'transport_'.$mtt} = ' ';
+    }
+
+    # Resolve digest bits into readable modes for API consumers:
+    #   'only'  - notices via this transport are always digests (e.g. HOLDDGST)
+    #   'mixed' - both digest and single notices are configured
+    #   'none'  - never sent as a digest
+    for my $option (values %$choices) {
+        for my $mtt (keys %{ $option->{'digest_bits'} }) {
+            my $bits = $option->{'digest_bits'}{$mtt};
+            $option->{'digest_mode'}{$mtt} = $bits == 3 ? 'mixed'
+                                        : $bits == 1  ? 'only'
+                                        :               'none';
+        }
+        delete $option->{'digest_bits'};
     }
 
     my @return = values %$choices;

@@ -64,6 +64,7 @@ If you need to use the plugin without a KPZ package (e.g. to use a version clone
             ('Koha::Plugin::Fi::KohaSuomi::DI', 'canonpath'),
             ('Koha::Plugin::Fi::KohaSuomi::DI', 'catdir'),
             ('Koha::Plugin::Fi::KohaSuomi::DI', 'catfile'),
+            ('Koha::Plugin::Fi::KohaSuomi::DI', 'configure'),
             ('Koha::Plugin::Fi::KohaSuomi::DI', 'curdir'),
             ('Koha::Plugin::Fi::KohaSuomi::DI', 'decode_json'),
             ('Koha::Plugin::Fi::KohaSuomi::DI', 'disable'),
@@ -105,6 +106,104 @@ If you need to use the plugin without a KPZ package (e.g. to use a version clone
             ('Koha::Plugin::Fi::KohaSuomi::DI', 'search_path'),
             ('Koha::Plugin::Fi::KohaSuomi::DI', 'store_data'),
             ('Koha::Plugin::Fi::KohaSuomi::DI', 'updir');
+
+## Configuration
+
+After installing or upgrading the plugin, open the plugin's "Configure" page in
+the staff interface (Administration -> Plugins -> Manage Plugins). When
+installing from git without a KPZ package, click "Refresh plugin list" (or
+re-upload) once so the new `configure` method is registered in `plugin_methods`.
+
+### Messaging transport exposure
+
+By default the `messaging_preferences` endpoints expose every message transport
+that has a row in the `message_transports` table, and reject modifications that
+reference transports that have no row. The `messaging_transport_exposure`
+setting adds a plugin-level allow-list on top of the database, so transports can
+be exposed or hidden for the discovery interface **without** changing
+`message_transports` (which is shared with the staff interface and notice
+delivery).
+
+The setting is managed through a checkbox matrix on the configuration page:
+for every messaging option you select whether all database-configured
+transports, only the checked transports, or none are exposed, and optionally
+override the digest/single mode. The page maintains the underlying JSON
+document for you; its format is documented below for manual edits to the
+`plugin_data` table.
+
+The value is a JSON object mapping message attribute names (as shown on the
+configuration page) to either an array of allowed transport types, or an object
+with `transports` and/or `digest` keys, with an optional `*` key as the default
+for names that have no explicit entry:
+
+```json
+{
+  "Hold_Filled":    ["email", "sms", "suomifi"],
+  "Advance_Notice": { "transports": ["email"], "digest": "never" },
+  "Item_Due":       { "digest": "only" },
+  "Auto_Renewals":  []
+}
+```
+
+- Names not listed (and no `*`) keep the current behavior.
+- An array value is shorthand for `{ "transports": [...] }`.
+- A listed name (or `transports`) only exposes the given transports; they are
+  still intersected with `message_transports`, so a transport that is not
+  deliverable can never be selected. `GET` responses omit hidden transports and
+  `PUT` requests that set them fail with HTTP 400 and a `not exposed` error.
+- An empty transports list disables the option entirely in this API.
+- Empty/missing setting disables filtering. An invalid configuration is logged
+  and ignored, so a typo cannot lock patrons out of messaging preferences.
+
+### Digest/single option override
+
+The optional `digest` key on an entry controls whether the digest-vs-single
+choice is exposed to patrons via this API, regardless of the `is_digest` rows in
+the database:
+
+- `"never"` — hide the digest option; patrons only get single (non-digest)
+  notices for this option. The digest toggle reports `configurable: false,
+  value: false`, transports that only have digest notices stop being exposed,
+  and a `wants_digest` of `1` on save is coerced to `0`.
+- `"only"` — hide the single option; this option is always a digest for the
+  exposed transports. Toggle reports `configurable: false, value: true`,
+  transports that only have single notices stop being exposed, and a
+  `wants_digest` of `0` is coerced to `1`.
+- Omitted — the `is_digest` database configuration applies unchanged.
+
+This is useful for an option like `Hold_Filled` where the Finnish libraries
+expose hold-ready notices exclusively as email or suomifi digests: set
+`{"Hold_Filled": {"transports": ["email", "suomifi"], "digest": "only"}}` to
+present a single, digest-only choice in Finna without editing `message_transports`
+(which would also change staff-interface behavior and delivery).
+
+Note that system preferences still apply on top of this (SuomiFiMessaging,
+TalkingTechItivaPhoneNotification, SMSSendDriver, EnhancedMessagingPreferences
+and EnhancedMessagingPreferencesOPAC must be enabled for the endpoints at all).
+
+### Digest behavior per transport
+
+Some notice types exist only as digests (e.g. `HOLDDGST` for hold availability).
+To let clients know this, every `messaging_preferences` preference object
+includes a `transport_digests` map alongside `transport_types`:
+
+```json
+"transport_types":   { "email": true, "sms": true, "suomifi": true },
+"transport_digests": { "email": "mixed", "sms": "mixed", "suomifi": "only" }
+```
+
+Possible values per transport type:
+
+- `"only"` - notices via this transport are always sent as a digest
+  (only `is_digest = 1` rows exist for the option, e.g. a suomifi HOLDDGST-only
+  configuration)
+- `"mixed"` - both digest (`is_digest = 1`) and single (`is_digest = 0`)
+  notices are configured for this transport
+- `"none"` - notices via this transport are never digests
+
+The value reflects only transports exposed after filtering (system preferences
+and the allow-list above), and the plugin configuration page shows the same
+digest behavior for all transports currently present in `message_transports`.
 
 ## Building a Release
 

@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 Anything marked with [**BC**] is known to affect backward compatibility with previous versions.
 
+## [Unreleased]
+
+### Added
+
+- Plugin configuration for exposing messaging transports per option. The plugin
+  now has a configuration page ("Manage Plugins" -> "Configure" for this plugin)
+  with a per-option checkbox matrix (backed by a `messaging_transport_exposure`
+  JSON setting) that controls which message transport types the
+  `messaging_preferences` endpoints expose and accept, per message attribute
+  name (or `*` as default). Each option row offers "all configured transports /
+  only checked transports / none", a checkbox per deliverable transport
+  (annotated with its digest behavior), and a digest mode dropdown. This allows
+  hiding or allowing transports (e.g. `suomifi` for hold availability digests)
+  for the discovery interface without deleting rows from the shared
+  `message_transports` table, which would also affect the staff interface and
+  notice delivery. Entries may also override the digest/single mode per option
+  (`{"transports": [...], "digest": "never"|"only"}`), hiding the digest toggle
+  in the API and forcing the configured mode on save. Invalid configurations
+  are logged and ignored (fail open).
+- Per-transport digest information. The `messaging_preferences` responses now
+  include a `transport_digests` object marking each exposed transport type as
+  `only` (notices via this transport are always digests, e.g. HOLDDGST),
+  `mixed` (both digest and single notices exist) or `none` (never a digest).
+  The plugin configuration page reference table also shows the digest behavior
+  of every transport configured in the database.
+- The `transport_types` response schema now also documents the `itiva` and
+  `suomifi` transport types (they were previously returned but undeclared).
+
 ## [24.11.01] - 2025-05-08
 
 ### Added

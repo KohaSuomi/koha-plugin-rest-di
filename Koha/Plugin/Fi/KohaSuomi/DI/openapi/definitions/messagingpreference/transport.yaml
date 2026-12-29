@@ -28,11 +28,29 @@ properties:
     properties:
       email:
         type: boolean
+      itiva:
+        type: boolean
       phone:
         type: boolean
       print:
         type: boolean
       sms:
         type: boolean
+      suomifi:
+        type: boolean
+    type: object
+  transport_digests:
+    additionalProperties:
+      enum:
+        - none
+        - only
+        - mixed
+    description: >
+      Digest behavior per message transport type for this option. "only" means
+      notices via this transport are always sent as a digest (e.g. HOLDDGST),
+      "mixed" means both digest and single notices are configured, "none" means
+      notices via this transport are never digests. Only present for transport
+      types included in transport_types.
+    readOnly: true
     type: object
 type: object

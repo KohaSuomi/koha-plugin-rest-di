@@ -19,6 +19,10 @@ use Modern::Perl;
 
 use base qw(Koha::Plugins::Base);
 
+use C4::Context;
+use JSON::XS;
+use Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure;
+
 our $VERSION = "1.0.0";
 
 our $metadata = {
@@ -71,6 +75,214 @@ sub install {
     my ( $self, $args ) = @_;
 
     return 1;
+}
+
+sub configure {
+    my ( $self, $args ) = @_;
+    my $cgi = $self->{'cgi'};
+
+    my $template = $self->get_template( { file => 'configure.tt' } );
+
+    if ( $cgi->param('save') ) {
+        # Rebuild the JSON rule set from the checkbox matrix
+        my $raw = $self->_config_from_form($cgi);
+
+        # Defensive re-validation of the generated JSON
+        my $error =
+            Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure->validate_json($raw);
+        if ($error) {
+            $template->param( configuration_error => $error );
+            $template->param( exposure_rows       => $self->_exposure_rows() );
+            return $self->output_html( $template->output() );
+        }
+
+        $self->store_data(
+            {
+                messaging_transport_exposure => $raw,
+                last_configured_by           => C4::Context->userenv->{'number'},
+            }
+        );
+        Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure->clear_cache();
+        return $self->go_home();
+    }
+
+    $template->param( exposure_rows => $self->_exposure_rows() );
+    $self->output_html( $template->output() );
+}
+
+# Translates the submitted checkbox matrix into the stored JSON rule set.
+# Returns an empty string when no restrictions are selected (fail open).
+sub _config_from_form {
+    my ( $self, $cgi ) = @_;
+
+    my %config;
+    for my $row ( @{ $self->_exposure_rows() } ) {
+        my $key    = $row->{'param_key'};
+        my $mode   = scalar $cgi->param( "mode_$key" );
+        my $digest = scalar $cgi->param( "digest_$key" );
+
+        next unless defined $mode && $mode =~ /\A(default|selected|none)\z/;
+
+        my %entry;
+        if ( $mode eq 'selected' ) {
+            my @types = grep { !ref $_ && defined $_ && length $_ }
+                        $cgi->param( "exposed_$key" );
+            $entry{transports} = [ sort @types ];
+        }
+        elsif ( $mode eq 'none' ) {
+            $entry{transports} = [];
+        }
+        $entry{digest} = $digest
+            if defined $digest && $digest =~ /\A(never|only)\z/;
+
+        $config{ $row->{'message_name'} } = \%entry if %entry;
+    }
+
+    return keys %config
+            ? JSON::XS->new->canonical(1)->pretty(1)->encode(\%config)
+            : '';
+}
+
+# CGI-safe identifier for a message name in form field names
+sub _param_key {
+    my ($name) = @_;
+
+    return 'WILDCARD' if $name eq '*';
+    my $key = $name;
+    $key =~ s/[^A-Za-z0-9_]/_/g;
+    return $key;
+}
+
+# Rows for the configuration form: one per messaging option (plus a * default
+# row), with every database transport rendered as a checkbox whose checked
+# state mirrors the stored configuration. Names present in the stored config
+# but missing from the database are included as editable rows so nothing is
+# silently dropped on save.
+sub _exposure_rows {
+    my ($self) = @_;
+
+    my $overview = _message_transport_overview();
+    my $map      = Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure->_map();
+    $map = {} unless ref $map eq 'HASH';
+
+    my @rows;
+    my %seen;
+    my %all_db_types;
+
+    my $build_row = sub {
+        my ( $name, $id, $types, $not_in_database ) = @_;
+
+        my $entry = $map->{$name};
+        my ( $mode, $allowed );
+        if ( defined $entry && defined $entry->{transports} ) {
+            $allowed = { map { $_ => 1 } @{ $entry->{transports} } };
+            $mode    = @{ $entry->{transports} } ? 'selected' : 'none';
+        }
+        else {
+            $mode = 'default';
+        }
+
+        my @transports;
+        for my $type ( @{$types} ) {
+            push @transports, {
+                type   => $type->{message_transport_type},
+                digest => $type->{digest},
+                checked => $mode eq 'default'
+                        ? 1
+                        : ( $allowed->{ $type->{message_transport_type} } ? 1 : 0 ),
+            };
+            $all_db_types{ $type->{message_transport_type} } = 1;
+        }
+
+        return {
+            message_attribute_id => $id,
+            message_name         => $name,
+            param_key            => _param_key($name),
+            mode                 => $mode,
+            digest               => ( defined $entry && defined $entry->{digest} )
+                                  ? $entry->{digest} : '',
+            not_in_database      => $not_in_database,
+            transports           => \@transports,
+        };
+    };
+
+    for my $attr ( @{$overview} ) {
+        my $name = $attr->{message_name};
+        $seen{$name} = 1;
+        push @rows, $build_row->( $name, $attr->{message_attribute_id},
+            $attr->{transports}, 0 );
+    }
+
+    # Stored names with no matching message attribute in the database
+    for my $name ( sort keys %{$map} ) {
+        next if $seen{$name} || $name eq '*';
+        my $entry = $map->{$name};
+        my @types = defined $entry->{transports}
+            ? map { { message_transport_type => $_, digest => '' } } @{ $entry->{transports} }
+            : ();
+        push @rows, $build_row->( $name, undef, \@types, 1 );
+    }
+
+    # Wildcard row applies to options that have no explicit entry. Its
+    # transport list is the union of all transports found in the database.
+    {
+        my @types = sort keys %all_db_types;
+        my @built;
+        for my $type (@types) {
+            push @built, {
+                message_transport_type => $type,
+                digest                 => '',
+            };
+        }
+        my $row = $build_row->( '*', undef, \@built, 0 );
+        $row->{is_wildcard} = 1;
+        unshift @rows, $row;
+    }
+
+    return \@rows;
+}
+
+# Current message_transports contents per message attribute, used as the
+# source for the configuration form checkboxes: which transports are
+# deliverable and whether notices via each transport are digest-only, mixed
+# or never digested.
+sub _message_transport_overview {
+    my $dbh = C4::Context->dbh;
+    my $sth = $dbh->prepare(<<'END_SQL');
+SELECT ma.message_attribute_id, ma.message_name,
+       mtt.message_transport_type,
+       MIN(mtt.is_digest) AS min_digest, MAX(mtt.is_digest) AS max_digest
+  FROM message_attributes ma
+  LEFT JOIN message_transports mtt
+    ON mtt.message_attribute_id = ma.message_attribute_id
+ GROUP BY ma.message_attribute_id, ma.message_name, mtt.message_transport_type
+ ORDER BY ma.message_attribute_id, mtt.message_transport_type
+END_SQL
+    $sth->execute();
+
+    my ( %by_attribute, @order );
+    while ( my $row = $sth->fetchrow_hashref() ) {
+        my $id = $row->{'message_attribute_id'};
+        unless ( exists $by_attribute{$id} ) {
+            $by_attribute{$id} = {
+                message_attribute_id => $id,
+                message_name         => $row->{'message_name'},
+                transports           => [],
+            };
+            push @order, $id;
+        }
+        next unless defined $row->{'message_transport_type'};
+
+        my $digest = ( !$row->{'min_digest'} && $row->{'max_digest'} ) ? 'digest and single'
+                   : $row->{'min_digest'}                             ? 'digest only'
+                   :                                                    'single only';
+        push @{ $by_attribute{$id}{'transports'} }, {
+            message_transport_type => $row->{'message_transport_type'},
+            digest                 => $digest,
+        };
+    }
+
+    return [ map { $by_attribute{$_} } @order ];
 }
 
 # Mandatory even if does nothing

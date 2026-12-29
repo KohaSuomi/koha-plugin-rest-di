@@ -25,6 +25,7 @@ use Koha::Exceptions;
 use Koha::Patron::Categories;
 use Koha::Patrons;
 use Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Attributes;
+use Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure;
 use Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Preferences;
 use Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Transport::Preferences;
 use Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Transport::Types;
@@ -242,6 +243,12 @@ sub TO_JSON {
             }
             $json->{'transport_types'}->{$mtt} = $transports->{$mtt} ?
                                 Mojo::JSON->true : Mojo::JSON->false;
+
+            # How digests work for this transport: 'only' = notices via this
+            # transport are always digests (e.g. HOLDDGST), 'mixed' = digest
+            # and single notices both exist, 'none' = never a digest.
+            $json->{'transport_digests'}->{$mtt} =
+                $pref->{'digest_mode'}->{$mtt} || 'none';
         }
     }
 
@@ -259,6 +266,15 @@ sub TO_JSON {
                                     ? Mojo::JSON->true : Mojo::JSON->false,
         value => $self->wants_digest ? Mojo::JSON->true : Mojo::JSON->false
     };
+
+    # If the digest mode is overridden by plugin configuration, the toggle is
+    # hidden and reports the forced mode (validated/coerced on store).
+    if (my $digest_override = $pref->{'digest_override'}) {
+        $json->{'digest'} = {
+            configurable => Mojo::JSON->false,
+            value => $digest_override eq 'only' ? Mojo::JSON->true : Mojo::JSON->false,
+        };
+    }
 
     return $json;
 }
@@ -348,16 +364,31 @@ sub validate {
             );
         }
     }
+    # Plugin-level digest override (messaging_transport_exposure configuration):
+    # the digest toggle is hidden in this API and the mode is forced.
+    my $digest_override = Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure->digest_override(
+        $attr->message_name
+    );
+    if (defined $digest_override) {
+        $self->wants_digest($digest_override eq 'only' ? 1 : 0);
+    }
     if (defined $self->wants_digest) {
         my $transports = Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Transports->search({
             message_attribute_id => $self->message_attribute_id,
             is_digest            => $self->wants_digest ? 1 : 0,
         });
+        # Count only the transports that are actually exposed via this API
+        my $exposed = 0;
+        while (my $transport = $transports->next) {
+            $exposed++ if Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure->allowed(
+                $attr->message_name, $transport->message_transport_type
+            );
+        }
         Koha::Plugin::Fi::KohaSuomi::DI::Koha::Exceptions::BadParameter->throw(
             error => (!$self->wants_digest ? 'No d' : 'D').'igest not available '.
             'for '.$attr->message_name.'.',
             parameter => 'wants_digest',
-        ) if $transports->count == 0;
+        ) if $exposed == 0;
     }
 
     return $self;
@@ -374,14 +405,39 @@ sub _set_message_transport_types {
     $self->_validate_message_transport_types({ message_transport_types => $types });
     foreach my $type (@$types) {
         unless (exists $self->{'_message_transport_types'}->{$type}) {
-            my $transport = Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Transports->search({
+            # Under a digest override the letter_code must come from the row of
+            # the enforced digest mode, so filter the lookup accordingly.
+            my $digest_override = Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure->digest_override(
+                $self->message_name
+            );
+            my $search = {
                 message_attribute_id => $self->message_attribute_id,
                 message_transport_type => $type
-            }, {rows => 1})->single();
+            };
+            $search->{is_digest} = ($digest_override eq 'only' ? 1 : 0)
+                if defined $digest_override;
+            my $transport = Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Transports->search(
+                $search, {rows => 1}
+            )->single();
             unless ($transport) {
                 Koha::Plugin::Fi::KohaSuomi::DI::Koha::Exceptions::BadParameter->throw(
                     error => 'No transport configured for '.$self->message_name.
                         " transport type $type.",
+                    parameter => 'message_transport_types'
+                );
+            }
+
+            # Plugin-level exposure rules (messaging_transport_exposure
+            # configuration): the transport may exist in the database, but it
+            # is not exposed via this API.
+            my $attr = Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Attributes->find({
+                message_attribute_id => $self->message_attribute_id,
+            });
+            if ($attr && !Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure->allowed(
+                    $attr->message_name, $type)) {
+                Koha::Plugin::Fi::KohaSuomi::DI::Koha::Exceptions::BadParameter->throw(
+                    error => 'Transport type '.$type.' is not exposed for '.
+                        $attr->message_name.'.',
                     parameter => 'message_transport_types'
                 );
             }
