@@ -26,9 +26,7 @@
         <code>is_digest</code> column. This page controls, per messaging
         option, which transports the discovery interface (e.g. Finna) shows to
         patrons and accepts in modification requests, and whether the
-        digest/single-message option is hidden or forced &mdash; without
-        deleting rows from the database, which would also affect the staff
-        interface and actual notice delivery.
+        digest/single-message option is hidden or forced.
     </p>
 
     <p>
