@@ -7,18 +7,19 @@
         configure_configuration        = "Asetukset",
         configure_heading              = "Viestinvälitystapojen näkyvyys",
         configure_not_saved            = "Asetuksia ei tallennettu:",
-        configure_intro                = "Oletuksena kaikki Kohan tietokantaan (<code>message_transports</code>)
-            määritetyt viestinvälitystavat näkyvät ja hyväksytään tämän liitännäisen
-            rajapinnan kautta.
+        configure_intro                = "Tämän liitännäisen rajapinta näyttää kaikki Kohan tietokantaan
+            (<code>message_transports</code>) määritetyt viestinvälitystavat
+            discovery-käyttöliittymässä (esim. Finna) ja hyväksyy sieltä tulevat
+            näitä välitystapoja koskevat muutospyynnöt.
             Koostevaihtoehto määräytyy tietokannan <code>is_digest</code>-sarakkeen mukaan.
-            Tällä sivulla voidaan viestiasetusta kohti määrätä, mitkä välitystavat
+            Tällä sivulla voidaan määrittää viestityyppikohtaisesti, mitkä välitystavat
             discovery-käyttöliittymä (esim. Finna) näyttää asiakkaille ja hyväksyy
-            muokkauspyynnöissä, sekä piilotetaanko tai pakotetaan kooste/yksittäisviesti-valinta.",
+            muutospyynnöissä, sekä piilotetaanko/pakotetaanko kooste/yksittäisviesti-valinta.",
         configure_rules_intro          = "Kun asetuksena on <strong>Kaikki määritetyt välitystavat</strong> — tai
             kun viestiasetuksella ei ole omaa sääntöä — mitään ei rajata: kaikki
             Kohaan määritetyt välitystavat näkyvät ja hyväksytään asetusta kohden
-            kuten ennenkin. Tämä on oletus, eivätkä asiakkaiden nykyiset valinnat
-            muutu. Valintaruuduissa näytetyt
+            kuten ennenkin. Tämä on oletus, eivätkä asiakkaille näkyvät nykyiset
+            valinnat muutu. Valintaruuduissa näytetyt
             välitystavat ovat tietokannan mukaan toimitettavissa olevat, ja niiden
             perässä on koostetieto.",
         configure_col_option           = "Viestiasetus",
@@ -28,7 +29,7 @@
         configure_not_in_database      = "(ei tietokannassa)",
         configure_mode_all             = "Kaikki määritetyt välitystavat",
         configure_mode_selected        = "Vain valitut välitystavat",
-        configure_mode_none            = "Ei yhtään (piilotettu Finnaan)",
+        configure_mode_none            = "Ei yhtään (piilotettu Finnassa)",
         configure_digestmode_default   = "Tietokannan oletus",
         configure_digestmode_never     = "Vain yksittäisviestit (piilota koostevalinta)",
         configure_digestmode_only      = "Vain koosteet (piilota yksittäisviesti-valinta)",

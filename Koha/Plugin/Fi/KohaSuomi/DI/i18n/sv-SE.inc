@@ -7,19 +7,21 @@
         configure_configuration        = "Konfiguration",
         configure_heading              = "Meddelandekanalernas synlighet",
         configure_not_saved            = "Konfigurationen sparades inte:",
-        configure_intro                = "Som standard visas och accepteras alla meddelandekanaler som har
-            konfigurerats i Kohas databas (<code>message_transports</code>) av detta
-            tilläggs API,
-            och huruvida ett alternativ kan begäras som sammanfattning styrs av
-            kolumnen <code>is_digest</code>. Den här sidan styr, per
-            meddelandealternativ, vilka kanaler discovery-gränssnittet (t.ex. Finna)
-            visar för låntagarna och accepterar i ändringsbegäranden, samt om
-            sammanfattnings-/enstaka-meddelandevalet döljs eller tvingas.",
+        configure_intro                = "Detta tilläggs-API visar alla meddelandekanaler som konfigurerats i
+            Kohas databas (<code>message_transports</code>) i
+            discovery-gränssnittet (t.ex. Finna) och accepterar
+            ändringsbegäranden därifrån för dessa kanaler. Huruvida ett alternativ
+            kan begäras som sammanfattning styrs av kolumnen <code>is_digest</code>.
+            På den här sidan kan du ställa in per meddelandealternativ vilka kanaler
+            discovery-gränssnittet (t.ex. Finna) visar för låntagarna och accepterar
+            i ändringsbegäranden, samt om sammanfattnings-/enstaka-meddelandevalet
+            döljs eller tvingas.",
         configure_rules_intro          = "När ett alternativ är inställt på <strong>Alla konfigurerade kanaler</strong>
             — eller när meddelandealternativet inte har någon egen regel —
             begränsas ingenting: alla kanaler som har konfigurerats i Koha visas
             och accepteras för alternativet som tidigare. Detta är standardvalet,
-            och befintliga val påverkas inte. Kanalerna som visas i
+            och de val som för närvarande visas för låntagarna påverkas inte.
+            Kanalerna som visas i
             kryssrutorna är de leveransbara enligt databasen, med en anteckning
             om sammanfattningsbeteende.",
         configure_col_option           = "Meddelandealternativ",

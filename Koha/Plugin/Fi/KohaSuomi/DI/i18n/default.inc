@@ -7,18 +7,19 @@
         configure_configuration        = "Configuration",
         configure_heading              = "Messaging transport exposure",
         configure_not_saved            = "Configuration not saved:",
-        configure_intro                = "By default every message transport configured in the Koha database
-            (<code>message_transports</code>) is exposed and accepted by this
-            plugin's API, and whether an option can be requested as a digest follows the
-            <code>is_digest</code> column. This page controls, per messaging
-            option, which transports the discovery interface (e.g. Finna) shows to
-            patrons and accepts in modification requests, and whether the
+        configure_intro                = "This plugin's API shows every message transport configured in the
+            Koha database (<code>message_transports</code>) in the discovery
+            interface (e.g. Finna) and accepts modification requests from it for
+            those transports. Whether an option can be requested as a digest
+            follows the <code>is_digest</code> column. On this page you can set, per
+            messaging option, which transports the discovery interface (e.g. Finna)
+            shows to patrons and accepts in modification requests, and whether the
             digest/single-message option is hidden or forced.",
         configure_rules_intro          = "When an option is set to <strong>All configured transports</strong>
             — or the messaging option has no rule of its own — nothing is
             restricted: every transport configured in Koha remains visible and
-            acceptable for it. This is the default, and existing selections are
-            unchanged. Transports shown in the checkboxes are
+            acceptable for it. This is the default, and the selections currently
+            shown to patrons are unchanged. Transports shown in the checkboxes are
             the ones deliverable according to the database, annotated with their
             digest behavior.",
         configure_col_option           = "Messaging option",
