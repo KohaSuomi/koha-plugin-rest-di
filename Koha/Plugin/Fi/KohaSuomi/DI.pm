@@ -183,7 +183,6 @@ sub _config_from_form {
 sub _param_key {
     my ($name) = @_;
 
-    return 'WILDCARD' if $name eq '*';
     my $key = $name;
     $key =~ s/[^A-Za-z0-9_]/_/g;
     return $key;
@@ -203,11 +202,11 @@ sub _syspref_visible {
     return 1;
 }
 
-# Rows for the configuration form: one per messaging option (plus a * default
-# row), with every database transport rendered as a checkbox whose checked
-# state mirrors the stored configuration. Names present in the stored config
-# but missing from the database are included as editable rows so nothing is
-# silently dropped on save.
+# Rows for the configuration form: one per messaging option, with every
+# database transport rendered as a checkbox whose checked state mirrors the
+# stored configuration. Names present in the stored config but missing from
+# the database are included as editable rows so nothing is silently dropped
+# on save.
 sub _exposure_rows {
     my ($self) = @_;
 
@@ -217,7 +216,6 @@ sub _exposure_rows {
 
     my @rows;
     my %seen;
-    my %all_db_types;
 
     my $build_row = sub {
         my ( $name, $id, $types, $not_in_database ) = @_;
@@ -248,9 +246,10 @@ sub _exposure_rows {
             };
             # Keep allow-listed transports hidden by sysprefs on save, so
             # they return automatically when the preference is re-enabled.
-            push @preserved, $mtt if !$visible && $checked && $mode ne 'default';
+            # Applies in default mode too: switching such a row to "Only
+            # checked transports" would otherwise silently drop them.
+            push @preserved, $mtt if !$visible && $checked;
             $shown{$mtt} = 1;
-            $all_db_types{$mtt} = 1;
         }
 
         # Types in the stored allow-list with no message_transports row for
@@ -290,6 +289,8 @@ sub _exposure_rows {
     }
 
     # Stored names with no matching message attribute in the database
+    # (a literal '*' entry is inert as well: wildcard rules were removed to
+    # keep per-option state explicit)
     for my $name ( sort keys %{$map} ) {
         next if $seen{$name} || $name eq '*';
         my $entry = $map->{$name};
@@ -297,22 +298,6 @@ sub _exposure_rows {
             ? map { { message_transport_type => $_, digest => '' } } @{ $entry->{transports} }
             : ();
         push @rows, $build_row->( $name, undef, \@types, 1 );
-    }
-
-    # Wildcard row applies to options that have no explicit entry. Its
-    # transport list is the union of all transports found in the database.
-    {
-        my @types = sort keys %all_db_types;
-        my @built;
-        for my $type (@types) {
-            push @built, {
-                message_transport_type => $type,
-                digest                 => '',
-            };
-        }
-        my $row = $build_row->( '*', undef, \@built, 0 );
-        $row->{is_wildcard} = 1;
-        unshift @rows, $row;
     }
 
     return \@rows;

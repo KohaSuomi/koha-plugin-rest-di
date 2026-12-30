@@ -18,15 +18,13 @@
             — or the messaging option has no rule of its own — nothing is
             restricted: every transport configured in Koha remains visible and
             acceptable for it. This is the default, and existing selections are
-            unchanged. If a messaging option has its own rule, that rule always
-            overrides the * default. Transports shown in the checkboxes are
+            unchanged. Transports shown in the checkboxes are
             the ones deliverable according to the database, annotated with their
             digest behavior.",
         configure_col_option           = "Messaging option",
         configure_col_expose           = "Transports to expose",
         configure_col_transports       = "Available transports",
         configure_col_digest           = "Digest option",
-        configure_wildcard_default     = "(default for options without their own rule)",
         configure_not_in_database      = "(not in database)",
         configure_mode_all             = "All configured transports",
         configure_mode_selected        = "Only checked transports",

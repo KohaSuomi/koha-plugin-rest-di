@@ -42,7 +42,7 @@ also affect the staff interface and notice delivery.
 
 The rule set is stored in the plugin configuration key
 C<messaging_transport_exposure> as a JSON object mapping message attribute
-names (or C<*>) to either an array of allowed message transport types, or an
+names to either an array of allowed message transport types, or an
 object with C<transports> and/or C<digest> keys:
 
   {
@@ -58,7 +58,7 @@ Semantics:
 
 =item * Unset, empty, or a message name that has no entry: all transports
 configured in C<message_transports> are exposed (default, backward compatible
-behavior).
+behavior). Every option is configured explicitly; there is no wildcard rule.
 
 =item * Array value: shorthand for C<{ "transports": [...] }>. Only those
 transports are exposed for it. The list is intersected with
@@ -81,9 +81,6 @@ that are configured with a non-digest notice remain exposed.
 that are configured with a digest notice remain exposed.
 
 =back
-
-=item * Key C<*> provides the default entry for message names that have no
-explicit entry.
 
 =back
 
@@ -333,8 +330,9 @@ sub _map {
 
 =item C<_entry($message_name)>
 
-Returns the normalized rule entry HASHref for the message name (falling back
-to the C<*> default), or undef when no rules apply.
+Returns the normalized rule entry HASHref for the message name, or undef when
+the name has no rule (all options are configured explicitly; there is no
+wildcard fallback).
 
 =cut
 
@@ -344,7 +342,7 @@ sub _entry {
     my $map = $class->_map();
     return undef unless defined $map;
 
-    return $map->{$message_name} // $map->{'*'};
+    return $map->{$message_name};
 }
 
 =item C<_decode($raw)>

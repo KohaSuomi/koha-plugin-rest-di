@@ -18,15 +18,13 @@
             kun viestiasetuksella ei ole omaa sääntöä — mitään ei rajata: kaikki
             Kohaan määritetyt välitystavat näkyvät ja hyväksytään asetusta kohden
             kuten ennenkin. Tämä on oletus, eivätkä asiakkaiden nykyiset valinnat
-            muutu. Jos viestiasetuksella on oma sääntö, se ohittaa aina
-            *-oletuksen. Valintaruuduissa näytetyt
+            muutu. Valintaruuduissa näytetyt
             välitystavat ovat tietokannan mukaan toimitettavissa olevat, ja niiden
             perässä on koostetieto.",
         configure_col_option           = "Viestiasetus",
         configure_col_expose           = "Näytettävät välitystavat",
         configure_col_transports       = "Käytettävissä olevat välitystavat",
         configure_col_digest           = "Koosteasetus",
-        configure_wildcard_default     = "(oletus viestiasetuksilla, joilla ei ole omaa sääntöä)",
         configure_not_in_database      = "(ei tietokannassa)",
         configure_mode_all             = "Kaikki määritetyt välitystavat",
         configure_mode_selected        = "Vain valitut välitystavat",

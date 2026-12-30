@@ -133,8 +133,7 @@ document for you; its format is documented below for manual edits to the
 
 The value is a JSON object mapping message attribute names (as shown on the
 configuration page) to either an array of allowed transport types, or an object
-with `transports` and/or `digest` keys, with an optional `*` key as the default
-for names that have no explicit entry:
+with `transports` and/or `digest` keys:
 
 ```json
 {
@@ -145,7 +144,8 @@ for names that have no explicit entry:
 }
 ```
 
-- Names not listed (and no `*`) keep the current behavior.
+- Names not listed keep the current behavior. Every option is configured
+  explicitly; there is no wildcard or default entry.
 - An array value is shorthand for `{ "transports": [...] }`.
 - A listed name (or `transports`) only exposes the given transports; they are
   still intersected with `message_transports`, so a transport that is not

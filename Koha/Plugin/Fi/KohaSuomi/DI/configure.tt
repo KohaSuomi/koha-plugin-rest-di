@@ -49,16 +49,12 @@
             </thead>
             <tbody>
                 [% FOR row IN exposure_rows %]
-                <tr[% IF row.is_wildcard %] class="highlight"[% END %]>
+                <tr>
                     <td>
-                        [% IF row.is_wildcard %]
-                            <strong>*</strong> [% T.configure_wildcard_default %]
-                        [% ELSE %]
-                            <strong>[% row.message_name | html %]</strong>
-                            [% IF row.message_attribute_id %](id [% row.message_attribute_id %])[% END %]
-                            [% IF row.not_in_database %]
-                                <em>[% T.configure_not_in_database %]</em>
-                            [% END %]
+                        <strong>[% row.message_name | html %]</strong>
+                        [% IF row.message_attribute_id %](id [% row.message_attribute_id %])[% END %]
+                        [% IF row.not_in_database %]
+                            <em>[% T.configure_not_in_database %]</em>
                         [% END %]
                     </td>
                     <td>

@@ -15,7 +15,7 @@ Anything marked with [**BC**] is known to affect backward compatibility with pre
   with a per-option checkbox matrix (backed by a `messaging_transport_exposure`
   JSON setting) that controls which message transport types the
   `messaging_preferences` endpoints expose and accept, per message attribute
-  name (or `*` as default). Each option row offers "all configured transports /
+  name. Each option row offers "all configured transports /
   only checked transports / none", a checkbox per deliverable transport
   (annotated with its digest behavior), and a digest mode dropdown. This allows
   hiding or allowing transports (e.g. `suomifi` for hold availability digests)

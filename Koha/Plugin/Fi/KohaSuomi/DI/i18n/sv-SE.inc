@@ -19,15 +19,13 @@
             — eller när meddelandealternativet inte har någon egen regel —
             begränsas ingenting: alla kanaler som har konfigurerats i Koha visas
             och accepteras för alternativet som tidigare. Detta är standardvalet,
-            och befintliga val påverkas inte. Har ett meddelandealternativ en egen
-            regel åsidosätter den alltid *-standardvärdet. Kanalerna som visas i
+            och befintliga val påverkas inte. Kanalerna som visas i
             kryssrutorna är de leveransbara enligt databasen, med en anteckning
             om sammanfattningsbeteende.",
         configure_col_option           = "Meddelandealternativ",
         configure_col_expose           = "Kanaler som visas",
         configure_col_transports       = "Tillgängliga kanaler",
         configure_col_digest           = "Sammanfattningsval",
-        configure_wildcard_default     = "(standard för alternativ utan egen regel)",
         configure_not_in_database      = "(finns inte i databasen)",
         configure_mode_all             = "Alla konfigurerade kanaler",
         configure_mode_selected        = "Endast markerade kanaler",
