@@ -1,41 +1,35 @@
+[% TRY %]
+    [% PROCESS "$PLUGIN_DIR/i18n/${LANG}.inc" %]
+[% CATCH %]
+    [% PROCESS "$PLUGIN_DIR/i18n/default.inc" %]
+[% END %]
 [% INCLUDE 'doc-head-open.inc' %]
- <title>REST API for discovery interfaces Configuration</title>
+ <title>[% T.configure_title %]</title>
 [% INCLUDE 'doc-head-close.inc' %]
 </head>
 <body>
 [% INCLUDE 'header.inc' %]
 [% INCLUDE 'cat-search.inc' %]
 
-<div id="breadcrumbs"><a href="/cgi-bin/koha/mainpage.pl">Home</a> &rsaquo; <a href="/cgi-bin/koha/plugins/plugins-home.pl">Plugins</a> &rsaquo; REST API for discovery interfaces &rsaquo; Configuration</div>
+<div id="breadcrumbs"><a href="/cgi-bin/koha/mainpage.pl">[% T.configure_home %]</a> &rsaquo; <a href="/cgi-bin/koha/plugins/plugins-home.pl">[% T.configure_plugins %]</a> &rsaquo; [% T.configure_plugin_name %] &rsaquo; [% T.configure_configuration %]</div>
 
 <div id="doc3">
 <div style="margin-left:20px">
 
-    <h1>Messaging transport exposure</h1>
+    <h1>[% T.configure_heading %]</h1>
 
     [% IF configuration_error %]
         <div class="alert error">
-            <strong>Configuration not saved:</strong> [% configuration_error | html %]
+            <strong>[% T.configure_not_saved %]</strong> [% configuration_error | html %]
         </div>
     [% END %]
 
     <p>
-        By default every message transport configured in the Koha database
-        (<code>message_transports</code>) is exposed and accepted by this API,
-        and whether an option can be requested as a digest follows the
-        <code>is_digest</code> column. This page controls, per messaging
-        option, which transports the discovery interface (e.g. Finna) shows to
-        patrons and accepts in modification requests, and whether the
-        digest/single-message option is hidden or forced.
+        [% T.configure_intro %]
     </p>
 
     <p>
-        The rules are stored as a JSON object in the plugin configuration
-        (<code>messaging_transport_exposure</code>); this form generates it for
-        you. <strong>All configured transports</strong> (or leaving an option
-        out) keeps the current behavior. Transports shown in the checkboxes are
-        the ones deliverable according to the database, annotated with their
-        digest behavior.
+        [% T.configure_rules_intro %]
     </p>
 
     <form method="get">
@@ -47,10 +41,10 @@
         <table>
             <thead>
                 <tr>
-                    <th>Messaging option</th>
-                    <th>Transports to expose</th>
-                    <th>Available transports</th>
-                    <th>Digest option</th>
+                    <th>[% T.configure_col_option %]</th>
+                    <th>[% T.configure_col_expose %]</th>
+                    <th>[% T.configure_col_transports %]</th>
+                    <th>[% T.configure_col_digest %]</th>
                 </tr>
             </thead>
             <tbody>
@@ -58,20 +52,20 @@
                 <tr[% IF row.is_wildcard %] class="highlight"[% END %]>
                     <td>
                         [% IF row.is_wildcard %]
-                            <strong>*</strong> (default for all options)
+                            <strong>*</strong> [% T.configure_wildcard_default %]
                         [% ELSE %]
                             <strong>[% row.message_name | html %]</strong>
                             [% IF row.message_attribute_id %](id [% row.message_attribute_id %])[% END %]
                             [% IF row.not_in_database %]
-                                <em>(not in database)</em>
+                                <em>[% T.configure_not_in_database %]</em>
                             [% END %]
                         [% END %]
                     </td>
                     <td>
                         <select name="mode_[% row.param_key %]">
-                            <option value="default" [% 'selected="selected"' IF row.mode == 'default' %]>All configured transports</option>
-                            <option value="selected" [% 'selected="selected"' IF row.mode == 'selected' %]>Only checked transports</option>
-                            <option value="none" [% 'selected="selected"' IF row.mode == 'none' %]>None (option hidden in Finna)</option>
+                            <option value="default" [% 'selected="selected"' IF row.mode == 'default' %]>[% T.configure_mode_all %]</option>
+                            <option value="selected" [% 'selected="selected"' IF row.mode == 'selected' %]>[% T.configure_mode_selected %]</option>
+                            <option value="none" [% 'selected="selected"' IF row.mode == 'none' %]>[% T.configure_mode_none %]</option>
                         </select>
                     </td>
                     <td>
@@ -85,22 +79,26 @@
                                            [% 'disabled="disabled"' IF transport.disabled %] />
                                     [% transport.type | html %]
                                 </label>
-                                [% IF transport.disabled_reason %]
-                                    <span style="color:#999">([% transport.disabled_reason | html %])</span>
-                                [% ELSIF transport.digest && transport.digest != 'single only' %]
-                                    <span style="color:#666">([% transport.digest | html %])</span>
+                                [% IF transport.disabled_reason == 'syspref' %]
+                                    <span style="color:#999">([% T.configure_reason_syspref %])</span>
+                                [% ELSIF transport.disabled_reason == 'no_rows' %]
+                                    <span style="color:#999">([% T.configure_reason_no_rows %])</span>
+                                [% ELSIF transport.digest == 'only' %]
+                                    <span style="color:#666">([% T.configure_label_digest_only %])</span>
+                                [% ELSIF transport.digest == 'mixed' %]
+                                    <span style="color:#666">([% T.configure_label_digest_mixed %])</span>
                                 [% END %]
                                 <br/>
                             [% END %]
                         [% ELSE %]
-                            <em>No transports configured in the database</em>
+                            <em>[% T.configure_no_transports %]</em>
                         [% END %]
                     </td>
                     <td>
                         <select name="digest_[% row.param_key %]">
-                            <option value="" [% 'selected="selected"' IF !row.digest %]>Database default</option>
-                            <option value="never" [% 'selected="selected"' IF row.digest == 'never' %]>Single messages only (hide digest option)</option>
-                            <option value="only" [% 'selected="selected"' IF row.digest == 'only' %]>Digests only (hide single option)</option>
+                            <option value="" [% 'selected="selected"' IF !row.digest %]>[% T.configure_digestmode_default %]</option>
+                            <option value="never" [% 'selected="selected"' IF row.digest == 'never' %]>[% T.configure_digestmode_never %]</option>
+                            <option value="only" [% 'selected="selected"' IF row.digest == 'only' %]>[% T.configure_digestmode_only %]</option>
                         </select>
                     </td>
                 </tr>
@@ -109,31 +107,17 @@
         </table>
 
         <p>
-            <input type="submit" value="Save configuration" />
+            <input type="submit" value="[% T.configure_save %]" />
         </p>
     </form>
 
-    <h2>Notes</h2>
+    <h2>[% T.configure_notes %]</h2>
     <ul>
         <li>
-            Transports currently hidden by system preferences are shown
-            grayed out and cannot be toggled here: SuomiFiMessaging gates
-            <code>suomifi</code>, TalkingTechItivaPhoneNotification gates
-            <code>itiva</code> and <code>phone</code>, and SMSSendDriver
-            gates <code>sms</code>. Entries already in a saved allow-list for
-            a grayed-out transport are preserved on save and become editable
-            again when the preference is re-enabled.
+            [% T.configure_note_sysprefs %]
         </li>
         <li>
-            Hiding a digest mode (Single messages only / Digests only) also
-            drops transports that are not configured for the remaining mode,
-            and forces <code>wants_digest</code> accordingly on save.
-        </li>
-        <li>
-            Options listed with <em>(not in database)</em> exist in the saved
-            configuration but have no matching row in
-            <code>message_attributes</code>. Editing them here will rewrite
-            them; the plugin ignores such entries at runtime.
+            [% T.configure_note_digest %]
         </li>
     </ul>
 

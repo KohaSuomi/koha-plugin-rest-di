@@ -20,6 +20,7 @@ use Modern::Perl;
 use base qw(Koha::Plugins::Base);
 
 use C4::Context;
+use C4::Languages;
 use JSON::XS;
 use Koha::Plugin::Fi::KohaSuomi::DI::Koha::Patron::Message::Exposure;
 
@@ -38,17 +39,46 @@ our $metadata = {
                      . ' with Koha. (Paikalliskannat)'
 };
 
+sub get_localized_metadata {
+    my ($self) = @_;
+    my $lang = C4::Languages::getlanguage() || 'en';
+    my ($name, $description);
+
+    if ($lang eq 'sv-SE') {
+        $name = 'REST API-tillägg för Koha för discovery-gränssnitt';
+        $description = 'Det här tillägget implementerar API-slutpunkter som krävs'
+            . ' för integration av avancerade discovery-gränssnitt med Koha.'
+            . ' (Paikalliskannat)';
+    } elsif ($lang eq 'fi-FI') {
+        $name = 'REST API -liitännäinen Kohan discovery-käyttöliittymille';
+        $description = 'Tämä liitännäinen toteuttaa API-päätteet, joita vaaditaan'
+            . ' edistyneiden discovery-käyttöliittymien integraatioon Kohaan.'
+            . ' (Paikalliskannat)';
+    } else {
+        $name = 'REST API plugin for Koha for discovery interfaces';
+        $description = 'This plugin implements API endpoints required'
+            . ' for the integration of advanced discovery interfaces'
+            . ' with Koha. (Paikalliskannat)';
+    }
+    return ($name, $description);
+}
+
 sub new {
     my ( $class, $args ) = @_;
 
     ## We need to add our metadata here so our base class can access it
-    $args->{'metadata'} = $metadata;
+    ## Copy so the localized values do not leak into the shared package hash
+    $args->{'metadata'} = { %$metadata };
     $args->{'metadata'}->{'class'} = $class;
 
     ## Here, we call the 'new' method for our base class
     ## This runs some additional magic and checking
     ## and returns our actual $self
     my $self = $class->SUPER::new($args);
+
+    my ($name, $description) = $self->get_localized_metadata();
+    $self->{'metadata'}->{'name'} = $name;
+    $self->{'metadata'}->{'description'} = $description;
 
     return $self;
 }
@@ -82,6 +112,8 @@ sub configure {
     my $cgi = $self->{'cgi'};
 
     my $template = $self->get_template( { file => 'configure.tt' } );
+    my $lang = C4::Languages::getlanguage() || 'en';
+    $template->param( LANG => "$lang" );
 
     if ( $cgi->param('save') ) {
         # Rebuild the JSON rule set from the checkbox matrix
@@ -212,7 +244,7 @@ sub _exposure_rows {
                 digest          => $type->{digest},
                 checked         => $checked,
                 disabled        => $visible ? 0 : 1,
-                disabled_reason => $visible ? '' : 'hidden by system preference',
+                disabled_reason => $visible ? '' : 'syspref',
             };
             # Keep allow-listed transports hidden by sysprefs on save, so
             # they return automatically when the preference is re-enabled.
@@ -231,7 +263,7 @@ sub _exposure_rows {
                     digest          => '',
                     checked         => 1,
                     disabled        => 1,
-                    disabled_reason => 'not configured in the database',
+                    disabled_reason => 'no_rows',
                 };
                 push @preserved, $mtt;
             }
@@ -317,9 +349,10 @@ END_SQL
         }
         next unless defined $row->{'message_transport_type'};
 
-        my $digest = ( !$row->{'min_digest'} && $row->{'max_digest'} ) ? 'digest and single'
-                   : $row->{'min_digest'}                             ? 'digest only'
-                   :                                                    'single only';
+        # Machine-readable codes; configure.tt maps them to localized strings
+        my $digest = ( !$row->{'min_digest'} && $row->{'max_digest'} ) ? 'mixed'
+                   : $row->{'min_digest'}                             ? 'only'
+                   :                                                    'single';
         push @{ $by_attribute{$id}{'transports'} }, {
             message_transport_type => $row->{'message_transport_type'},
             digest                 => $digest,

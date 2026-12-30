@@ -36,6 +36,14 @@ Anything marked with [**BC**] is known to affect backward compatibility with pre
   of every transport configured in the database.
 - The `transport_types` response schema now also documents the `itiva` and
   `suomifi` transport types (they were previously returned but undeclared).
+- Translations for the configuration page and the plugin name/description in
+  the plugin manager: Finnish (fi-FI) and Swedish (sv-SE) language files under
+  DI/i18n/, selected via C4::Languages::getlanguage() with the same
+  PROCESS-includes-i18n style used by other Koha-Suomi plugins; unknown or
+  unset languages fall back to English (default.inc).
+- The transport digest behavior and grayed-out reasons in the configuration
+  matrix are now machine-readable codes ('mixed'/'only'/'single',
+  'syspref'/'no_rows') translated in the template.
 
 ### Fixed
 
